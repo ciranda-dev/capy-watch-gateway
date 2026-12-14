@@ -1,0 +1,169 @@
+// The whole gateway from its config, as bin.js starts it, on hyperdht's testnet
+const test = require('brittle')
+const fs = require('fs')
+const os = require('os')
+const path = require('path')
+const createTestnet = require('hyperdht/testnet')
+const b4a = require('b4a')
+const dgram = require('dgram')
+const { spawn } = require('child_process')
+const RelayedDHT = require('@ciranda/dht-relay')
+const Stream = require('@ciranda/dht-relay-http')
+const { createGateway } = require('../index')
+const { RELAY } = require('../lib/limits')
+const { FakeClock } = require('./helpers/clock')
+const { modeOf, posix } = require('./helpers/mode')
+const { makeKey, fakeApns } = require('./helpers/fake-apns')
+const { call } = require('./helpers/server')
+
+function storageDir(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'capy-watch-gateway-'))
+  t.teardown(() => fs.rmSync(dir, { recursive: true, force: true }), { order: 6000 })
+  return dir
+}
+
+// 'ok' when nothing holds the UDP port on 127.0.0.1, else the bind error's code
+function bindUdp(port) {
+  return new Promise((resolve) => {
+    const socket = dgram.createSocket('udp4')
+    socket.once('error', (err) => resolve(err.code))
+    socket.bind(port, '127.0.0.1', () => {
+      const bound = socket.address().port
+      socket.close(() => resolve(port === 0 ? bound : 'ok'))
+    })
+  })
+}
+
+test('gateway: starts from its config, relays, keeps its key, its files 0600, and stops clean', async (t) => {
+  const testnet = await createTestnet(10)
+  t.teardown(() => testnet.destroy(), { order: 5000 })
+  const key = makeKey(t)
+  const apple = await fakeApns(t, key.publicKey)
+  const storage = fs.mkdtempSync(path.join(os.tmpdir(), 'capy-watch-gateway-'))
+  t.teardown(() => fs.rmSync(storage, { recursive: true, force: true }), { order: 6000 })
+  const config = {
+    listen: { host: '127.0.0.1', port: 0 },
+    trustProxy: true,
+    storage,
+    dht: { bootstrap: testnet.bootstrap },
+    push: {
+      enabled: true,
+      apns: { keyPath: key.keyPath, keyId: 'TEST000001', teamId: 'TEAM000001', topic: 'dev.ciranda.capywatch', origin: apple.origin },
+      alert: { title: 'Capy', body: 'Something new' }
+    }
+  }
+  const errors = []
+  const clock = new FakeClock()
+  const gateway = await createGateway(config, { clock, onError: (e) => errors.push(e) })
+  const address = await gateway.listen()
+  const base = `http://127.0.0.1:${address.port}`
+  t.ok(/^[0-9a-f]{64}$/.test(gateway.pushGatewayKey), 'a push gateway key')
+  t.is(modeOf(storage), posix(0o700), 'storage 0700')
+  t.is(modeOf(path.join(storage, 'push-gateway.seed')), posix(0o600), 'seed 0600')
+
+  const reg = await call(base, 'POST', '/v1/push/register', { json: { token: 'ab'.repeat(32), topics: ['cd'.repeat(32)] } })
+  t.is(reg.status, 200)
+
+  // a relayed node, without custody, reaches a server on the testnet through the relay
+  const server = testnet.createNode().createServer((socket) => socket.on('error', () => {}).end('through the relay'))
+  await server.listen()
+  const relayed = new RelayedDHT(new Stream(base + RELAY.PATH, { fetch }), { custodial: false })
+  const socket = relayed.connect(server.publicKey)
+  const got = await new Promise((resolve, reject) => {
+    socket.on('data', (data) => resolve(b4a.toString(data)))
+    socket.on('error', reject)
+  })
+  t.is(got, 'through the relay')
+  socket.destroy()
+  await relayed.destroy()
+  await server.close()
+
+  await gateway.close()
+  t.is(modeOf(path.join(storage, 'registry.json')), posix(0o600), 'registry written at close, 0600')
+
+  const again = await createGateway(config, { clock })
+  t.is(again.pushGatewayKey, gateway.pushGatewayKey, 'the same key after a restart')
+  t.alike(again.registry.tokensFor('cd'.repeat(32)), ['ab'.repeat(32)], 'the registration survives a restart')
+  await again.close()
+  t.alike(errors, [])
+})
+
+test('gateway: a start that fails partway closes the DHT and the registry it opened', async (t) => {
+  const testnet = await createTestnet(3)
+  t.teardown(() => testnet.destroy(), { order: 5000 })
+  const storage = storageDir(t)
+  const clock = new FakeClock()
+  const file = path.join(storage, 'registry.json')
+  const expired = { t: ['cd'.repeat(32)], at: clock.now() - 31 * 24 * 60 * 60 * 1000 }
+  fs.writeFileSync(file, JSON.stringify({ v: 1, tokens: { ['ab'.repeat(32)]: expired } }), { mode: 0o600 })
+  const port = await bindUdp(0)
+  const config = {
+    storage,
+    dht: { bootstrap: testnet.bootstrap, port, host: '127.0.0.1' },
+    push: {
+      enabled: true,
+      apns: { keyPath: path.join(storage, 'missing.p8'), keyId: 'TEST000001', teamId: 'TEAM000001', topic: 'dev.ciranda.capywatch' }
+    }
+  }
+  await t.exception(createGateway(config, { clock }), /ENOENT/, 'the APNs key is missing')
+  t.is(await bindUdp(port), 'ok', 'the DHT port is free again')
+  t.is(clock.pending, 0, 'no timer left behind')
+  t.alike(JSON.parse(fs.readFileSync(file, 'utf8')).tokens, {}, 'the registry was closed, the expired entry written out')
+})
+
+test("gateway: with the caller's DHT, close stops the push receiver listening on it", async (t) => {
+  const testnet = await createTestnet(3)
+  t.teardown(() => testnet.destroy(), { order: 5000 })
+  const key = makeKey(t)
+  const dht = testnet.createNode()
+  const config = {
+    storage: storageDir(t),
+    push: {
+      enabled: true,
+      apns: { keyPath: key.keyPath, keyId: 'TEST000001', teamId: 'TEAM000001', topic: 'dev.ciranda.capywatch' }
+    }
+  }
+  const gateway = await createGateway(config, { clock: new FakeClock(), dht })
+  t.is(dht.listening.size, 1, 'the receiver listens on it')
+  await gateway.close()
+  t.is(dht.listening.size, 0, 'and no longer after close')
+  t.absent(dht.destroyed, "the caller's DHT is left running")
+})
+
+test('bin: a stop that fails prints the error by its name only and exits 1', async (t) => {
+  const testnet = await createTestnet(3)
+  t.teardown(() => testnet.destroy(), { order: 5000 })
+  const key = makeKey(t)
+  const storage = storageDir(t)
+  const configFile = path.join(storage, 'config.json')
+  const config = {
+    listen: { host: '127.0.0.1', port: 0 },
+    storage,
+    dht: { bootstrap: testnet.bootstrap, host: '127.0.0.1' },
+    push: {
+      enabled: true,
+      apns: { keyPath: key.keyPath, keyId: 'TEST000001', teamId: 'TEAM000001', topic: 'dev.ciranda.capywatch' }
+    }
+  }
+  fs.writeFileSync(configFile, JSON.stringify(config))
+  const child = spawn(process.execPath, [path.join(__dirname, '..', 'bin.js'), configFile], { stdio: ['ignore', 'pipe', 'pipe'] })
+  t.teardown(() => child.kill('SIGKILL'))
+  let stdout = ''
+  let stderr = ''
+  child.stdout.on('data', (d) => (stdout += d))
+  child.stderr.on('data', (d) => (stderr += d))
+  let code = null
+  const exited = new Promise((resolve) => child.on('exit', (c) => resolve((code = c))))
+  while (!stdout.includes('push gateway key') && code === null) await new Promise((resolve) => setTimeout(resolve, 20))
+  t.is(code, null, 'started: ' + stderr)
+  const port = stdout.match(/listening on 127\.0\.0\.1:(\d+)/)[1]
+
+  fs.mkdirSync(path.join(storage, 'registry.json', 'in-the-way'), { recursive: true }) // the registry can't be written
+  const reg = await call('http://127.0.0.1:' + port, 'POST', '/v1/push/register', { json: { token: 'ab'.repeat(32), topics: ['cd'.repeat(32)] } })
+  t.is(reg.status, 200)
+  child.kill('SIGTERM')
+  t.is(await exited, 1, 'exit 1')
+  t.ok(/failed to stop: \w+/.test(stderr), 'says it failed to stop, by the error name')
+  t.absent(stderr.includes(storage), 'no path')
+  t.absent(stderr.includes('    at '), 'no stack')
+})

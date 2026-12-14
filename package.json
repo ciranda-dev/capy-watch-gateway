@@ -1,0 +1,53 @@
+{
+  "name": "@ciranda/capy-watch-gateway",
+  "version": "0.1.0",
+  "description": "The gateway between an Apple Watch and the Holepunch swarm: the DHT relayed over HTTP, without custody, and APNs push",
+  "main": "index.js",
+  "bin": {
+    "capy-watch-gateway": "bin.js"
+  },
+  "files": [
+    "index.js",
+    "bin.js",
+    "lib"
+  ],
+  "type": "commonjs",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "lint": "lunte",
+    "test": "brittle-node --timeout 60000 test/all.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ciranda-dev/capy-watch-gateway.git"
+  },
+  "author": "Ciranda",
+  "license": "AGPL-3.0-only",
+  "bugs": {
+    "url": "https://github.com/ciranda-dev/capy-watch-gateway/issues"
+  },
+  "homepage": "https://github.com/ciranda-dev/capy-watch-gateway",
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@ciranda/dht-relay": "github:ciranda-dev/hyperswarm-dht-relay#db6a5de",
+    "@ciranda/dht-relay-http": "github:ciranda-dev/dht-relay-http#abdab38",
+    "b4a": "1.9.1",
+    "blind-push-gateway": "1.0.0",
+    "hyperdht": "6.37.0",
+    "protomux-rpc-router": "1.3.0",
+    "sodium-native": "5.2.2"
+  },
+  "devDependencies": {
+    "blind-push": "1.3.0",
+    "brittle": "4.6.1",
+    "compact-encoding": "3.7.1",
+    "corestore": "7.16.1",
+    "hypercore-crypto": "3.7.0",
+    "lunte": "1.8.7",
+    "protomux-rpc": "1.10.1"
+  }
+}

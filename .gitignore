@@ -1,0 +1,23 @@
+# Private notes and agent files: never on GitHub
+/AGENTS.md
+/CLAUDE.md
+.claude/
+*.local.md
+.local/
+
+# Secrets: the APNs key and anything like it
+*.key
+*.p8
+*.pem
+.env
+.env.*
+
+# Editor and OS
+.DS_Store
+.vscode/
+.idea/
+
+# Install and test output
+node_modules/
+coverage
+*.log
