@@ -103,7 +103,7 @@ and adds the address in Capy, **Admin > Network > Watch gateway**.
 ## Tests
 
 ```sh
-npm install # Node 24; exact versions, lockfile committed
+npm ci      # Node 24; the committed lockfile fixes what installs
 npm test    # every test, offline and in-process (hyperdht's testnet, a local stand-in for APNs)
 npm run lint
 ```
