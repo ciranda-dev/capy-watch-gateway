@@ -36,3 +36,12 @@ test('fixed windows per kind and address, dropped when they end, oldest out when
   t.is(r.windows.get('a').size, 3, 'never more than maxKeys')
   t.exception(() => r.take('nope', '192.0.2.1'))
 })
+
+test('a wall clock set back does not keep a window open', async (t) => {
+  const clock = new FakeClock()
+  const r = new RateLimiter(clock, { a: { max: 1, window: 1000 } })
+  t.ok(r.take('a', '192.0.2.1'))
+  clock.wall -= 60 * 60 * 1000
+  await clock.advance(1000)
+  t.ok(r.take('a', '192.0.2.1'), 'the window ended after its own second')
+})

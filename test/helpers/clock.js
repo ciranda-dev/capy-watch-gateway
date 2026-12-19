@@ -1,11 +1,16 @@
 class FakeClock {
   constructor(start = 1762387200000) {
     this.time = start
+    this.wall = 0
     this.timers = new Map()
     this.seq = 0
   }
 
   now() {
+    return this.time + this.wall
+  }
+
+  monotonic() {
     return this.time
   }
 
