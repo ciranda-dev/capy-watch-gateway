@@ -1,4 +1,3 @@
-// A clock for the tests: time moves only when advance() says so, and due timers fire in order.
 class FakeClock {
   constructor(start = 1762387200000) {
     this.time = start
@@ -20,7 +19,6 @@ class FakeClock {
     this.timers.delete(id)
   }
 
-  // Moves time forward by ms, firing each timer due on the way, earliest first
   async advance(ms) {
     const end = this.time + ms
     for (;;) {
