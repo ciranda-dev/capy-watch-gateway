@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Rate limit windows, the push forwarder's per-second cap included, measure time with a monotonic clock, so a change
+  of the system time does not move them. An injected `clock` now also has `monotonic()`.
+
 ## 0.1.0
 
 - Its own package, `@ciranda/capy-watch-gateway`, out of capy-watch's `gateway/` folder with the same code:
