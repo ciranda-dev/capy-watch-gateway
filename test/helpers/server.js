@@ -1,4 +1,3 @@
-// Starts a gateway HTTP server on 127.0.0.1 for a test (loopback only), and calls it.
 const { createServer } = require('../../lib/http')
 const { RateLimiter } = require('../../lib/ratelimit')
 
@@ -39,7 +38,6 @@ async function call(base, method, path, { json, raw, token, headers = {} } = {})
   return { status: res.status, headers: res.headers, json: parsed }
 }
 
-// Waits (a few event-loop turns, never a timer) until fn() is true
 async function until(fn, turns = 2000) {
   for (let i = 0; i < turns; i++) {
     if (fn()) return true

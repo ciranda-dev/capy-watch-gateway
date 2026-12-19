@@ -1,4 +1,3 @@
-// The whole gateway from its config, as bin.js starts it, on hyperdht's testnet
 const test = require('brittle')
 const fs = require('fs')
 const os = require('os')
@@ -22,7 +21,6 @@ function storageDir(t) {
   return dir
 }
 
-// 'ok' when nothing holds the UDP port on 127.0.0.1, else the bind error's code
 function bindUdp(port) {
   return new Promise((resolve) => {
     const socket = dgram.createSocket('udp4')
@@ -64,7 +62,6 @@ test('gateway: starts from its config, relays, keeps its key, its files 0600, an
   const reg = await call(base, 'POST', '/v1/push/register', { json: { token: 'ab'.repeat(32), topics: ['cd'.repeat(32)] } })
   t.is(reg.status, 200)
 
-  // a relayed node, without custody, reaches a server on the testnet through the relay
   const server = testnet.createNode().createServer((socket) => socket.on('error', () => {}).end('through the relay'))
   await server.listen()
   const relayed = new RelayedDHT(new Stream(base + RELAY.PATH, { fetch }), { custodial: false })

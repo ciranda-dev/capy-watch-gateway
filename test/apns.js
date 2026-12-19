@@ -74,7 +74,6 @@ test("apns: Apple's answers that mean the token is gone, and those that don't", 
   const cases = [
     [{ status: 410, reason: 'Unregistered' }, true],
     [{ status: 410, reason: 'ExpiredToken' }, true],
-    // a token of the other environment, or for another bundle id: the config is wrong, not the token
     [{ status: 400, reason: 'BadDeviceToken' }, false],
     [{ status: 400, reason: 'DeviceTokenNotForTopic' }, false],
     [{ status: 429, reason: 'TooManyRequests' }, false],

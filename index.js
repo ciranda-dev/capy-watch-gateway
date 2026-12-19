@@ -1,9 +1,3 @@
-// The gateway, put together from its parts by its config (DEPLOY.md):
-// - relay: the HyperDHT relayed over plain HTTP for the watches (@ciranda/dht-relay-http), never
-//   with custody: the keys stay on the watch and the relay forwards ciphertext (always on)
-// - push: the token registry, APNs and the blind-push-gateway receiver on HyperDHT
-// One HyperDHT node for the process; the push receiver listens on its default key pair (the key a
-// blind peer's --push-gateway-key names).
 const fs = require('fs')
 const path = require('path')
 const sodium = require('sodium-native')
@@ -21,7 +15,6 @@ const { pushRoutes } = require('./lib/push-routes')
 
 const { HOUSEKEEPING_EVERY } = require('./lib/limits')
 
-// A 32-byte seed kept in the storage directory, mode 0600, made on first start
 function seedFile(dir, name) {
   const file = path.join(dir, name)
   try {
@@ -117,7 +110,6 @@ async function createGateway(config, { clock = systemClock, onError = () => {}, 
     registry,
     forwarder,
     dht,
-    // the key blind peers are started with (--push-gateway-key), hex
     pushGatewayKey: receiver ? b4a.toString(receiver.publicKey, 'hex') : null,
     listen() {
       const { host = '127.0.0.1', port = 8443 } = config.listen || {}

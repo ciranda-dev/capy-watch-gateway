@@ -1,6 +1,3 @@
-// A local HTTP/2 server (cleartext, 127.0.0.1) standing in for APNs in the tests. The real APNs
-// needs the maintainer's key and is never called. It checks each request's provider token with the
-// public half of a key made for the test, and answers per device token as the test says.
 const http2 = require('http2')
 const crypto = require('crypto')
 const fs = require('fs')
@@ -28,7 +25,7 @@ function verifyJwt(jwt, publicKey) {
 
 async function fakeApns(t, publicKey) {
   const requests = []
-  const answers = new Map() // device token -> [{ status, reason }] (shifted per request)
+  const answers = new Map()
   let hang = false
   const server = http2.createServer()
   server.on('stream', (stream, headers) => {

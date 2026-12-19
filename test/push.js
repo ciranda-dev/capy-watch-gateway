@@ -1,7 +1,3 @@
-// A blind peer's forward-push reaches the watch through APNs, in process: hyperdht's testnet, the
-// gateway's blind-push-gateway receiver on it, an RPC client doing what blind-peer does
-// (gatewayPool's 'forward-push' with blind-push's ForwardPushRequest, as blind-push-gateway's own
-// test does), and the local stand-in for APNs.
 const test = require('brittle')
 const fs = require('fs')
 const os = require('os')
@@ -46,7 +42,6 @@ async function setup(t) {
     { order: 3000 }
   )
 
-  // the "blind peer": a DHT client calling forward-push on the gateway's key
   const peerDht = new HyperDHT({ bootstrap: testnet.bootstrap })
   t.teardown(() => peerDht.destroy(), { order: 4000 })
   const stream = peerDht.connect(receiver.publicKey)
@@ -56,7 +51,6 @@ async function setup(t) {
   await rpc.fullyOpened()
   const forward = (push) => rpc.request('forward-push', { payload: push }, { requestEncoding: ForwardPushRequest, responseEncoding: cenc.none })
 
-  // a writer core and its push, sealed with a push key as capy-worker makes one
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'capy-watch-push-'))
   const store = new Corestore(dir)
   t.teardown(async () => {
@@ -90,11 +84,9 @@ test('push: a forward-push from a blind peer goes to the registered watch throug
   t.is(req.body.payload, b4a.toString(blindPush.encode(push), 'base64'), "blind-push's encoded push, as base64")
   t.ok(b4a.byteLength(JSON.stringify(req.body)) < 4096)
 
-  // what the watch does with it: decode, open with the push key, verify the proof
   const received = blindPush.decode(b4a.from(req.body.payload, 'base64'))
   await core.setUserData('referrer', pushKey) // readNotification's own check; the kit uses the room's writer set instead
-  // blind-push's README gives readNotification `core.state.storage.store` as its store argument
-  // (NOTES.md): used here, in a test only, the way that README says
+  // blind-push's README gives readNotification this store as its argument (NOTES.md)
   const hcStore = core.state.storage.store
   const read = await blindPush.readNotification(hcStore, pushKey, received.payload)
   t.ok(read, 'the proof opens and verifies')

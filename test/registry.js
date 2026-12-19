@@ -56,7 +56,6 @@ test('registry: what a token and a topic may be, and the limits', (t) => {
   throwsCode(t, () => r.register(token(1), new Array(PUSH.MAX_TOPICS_PER_TOKEN + 1).fill(topic(1))), 'bad-topics', 'too many topics')
   t.is(r.register('ab'.repeat(100), [topic(1)]).topics, 1, '100 bytes is fine')
 
-  // a topic keeps its two newest watches
   const clock = r.clock
   r.register(token(2), [topic(9)])
   clock.time += 10
@@ -109,7 +108,6 @@ test('registry: one file, mode 0600, written atomically, read back, expired entr
   t.alike(again.tokensFor(topic(2)), [token(1)])
   t.is(again.size.tokens, 1)
 
-  // a file with an expired entry and a broken one
   const old = { v: 1, tokens: { [token(3)]: { t: [topic(3)], at: clock.now() - PUSH.REGISTRATION_TTL }, zz: { t: ['x'], at: 0 }, [token(1)]: { t: [topic(1)], at: clock.now() } } }
   fs.writeFileSync(file, JSON.stringify(old), { mode: 0o600 })
   const third = new Registry({ file, clock })

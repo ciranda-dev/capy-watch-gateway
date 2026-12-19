@@ -1,7 +1,6 @@
 const fs = require('fs')
 
-// Windows has no POSIX modes (Node changes only the write bit there): the folder's ACL guards the
-// files, so a mode is checked only elsewhere, and both sides read null on Windows
+// Windows has no POSIX modes (an ACL guards the files there), so both sides read null
 const WINDOWS = process.platform === 'win32'
 
 const modeOf = (file) => (WINDOWS ? null : fs.statSync(file).mode & 0o777)

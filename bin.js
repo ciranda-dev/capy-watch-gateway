@@ -1,7 +1,4 @@
 #!/usr/bin/env node
-// capy-watch-gateway <config.json>: starts the gateway (DEPLOY.md). It prints the push gateway's
-// key once (blind peers are started with it) and the address it listens on; it prints nothing
-// about any request, ever. An unexpected error is printed by its name only.
 const fs = require('fs')
 const { createGateway } = require('./index')
 
