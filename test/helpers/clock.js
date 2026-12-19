@@ -9,6 +9,10 @@ class FakeClock {
     return this.time
   }
 
+  monotonic() {
+    return this.time
+  }
+
   setTimeout(fn, ms) {
     const id = ++this.seq
     this.timers.set(id, { at: this.time + Math.max(0, ms), fn, id })
