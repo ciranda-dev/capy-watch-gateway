@@ -13,7 +13,7 @@ The gateway does two things: the HyperDHT relayed over HTTP for the watches (alw
    Apple Push Notifications service). Download the `AuthKey_<KEYID>.p8` once (Apple never shows it
    again). Note its **Key ID** (10 characters) and your **Team ID** (10 characters, Membership details).
    One key serves every app of the team, sandbox and production.
-2. **The watch app's bundle id** with the Push Notifications capability: `dev.ciranda.capywatch`
+2. **The watch app's bundle id** with the Push Notifications capability: `dev.ciranda.capy.watchkitapp`
    (capy-watch's `app/project.yml`). It is the `apns-topic` of every push.
 3. **A host name** for the gateway with a TLS certificate (Caddy gets one itself; with nginx, certbot).
 4. **A blind peer for the watch**, to forward watch pushes here (see "Blind peers" below).
@@ -61,7 +61,7 @@ registry is the watches' tokens). To erase everything: stop the service and
       "keyPath": "/etc/capy-watch-gateway/AuthKey_ABCDE12345.p8",
       "keyId": "ABCDE12345",
       "teamId": "FGHIJ67890",
-      "topic": "dev.ciranda.capywatch",
+      "topic": "dev.ciranda.capy.watchkitapp",
       "environment": "production"
     },
     "alert": { "title": "Capy", "body": "Something new" }
