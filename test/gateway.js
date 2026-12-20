@@ -46,7 +46,7 @@ test('gateway: starts from its config, relays, keeps its key, its files 0600, an
     dht: { bootstrap: testnet.bootstrap },
     push: {
       enabled: true,
-      apns: { keyPath: key.keyPath, keyId: 'TEST000001', teamId: 'TEAM000001', topic: 'dev.ciranda.capywatch', origin: apple.origin },
+      apns: { keyPath: key.keyPath, keyId: 'TEST000001', teamId: 'TEAM000001', topic: 'dev.ciranda.capy.watchkitapp', origin: apple.origin },
       alert: { title: 'Capy', body: 'Something new' }
     }
   }
@@ -99,7 +99,7 @@ test('gateway: a start that fails partway closes the DHT and the registry it ope
     dht: { bootstrap: testnet.bootstrap, port, host: '127.0.0.1' },
     push: {
       enabled: true,
-      apns: { keyPath: path.join(storage, 'missing.p8'), keyId: 'TEST000001', teamId: 'TEAM000001', topic: 'dev.ciranda.capywatch' }
+      apns: { keyPath: path.join(storage, 'missing.p8'), keyId: 'TEST000001', teamId: 'TEAM000001', topic: 'dev.ciranda.capy.watchkitapp' }
     }
   }
   await t.exception(createGateway(config, { clock }), /ENOENT/, 'the APNs key is missing')
@@ -117,7 +117,7 @@ test("gateway: with the caller's DHT, close stops the push receiver listening on
     storage: storageDir(t),
     push: {
       enabled: true,
-      apns: { keyPath: key.keyPath, keyId: 'TEST000001', teamId: 'TEAM000001', topic: 'dev.ciranda.capywatch' }
+      apns: { keyPath: key.keyPath, keyId: 'TEST000001', teamId: 'TEAM000001', topic: 'dev.ciranda.capy.watchkitapp' }
     }
   }
   const gateway = await createGateway(config, { clock: new FakeClock(), dht })
@@ -139,7 +139,7 @@ test('bin: a stop that fails prints the error by its name only and exits 1', asy
     dht: { bootstrap: testnet.bootstrap, host: '127.0.0.1' },
     push: {
       enabled: true,
-      apns: { keyPath: key.keyPath, keyId: 'TEST000001', teamId: 'TEAM000001', topic: 'dev.ciranda.capywatch' }
+      apns: { keyPath: key.keyPath, keyId: 'TEST000001', teamId: 'TEAM000001', topic: 'dev.ciranda.capy.watchkitapp' }
     }
   }
   fs.writeFileSync(configFile, JSON.stringify(config))

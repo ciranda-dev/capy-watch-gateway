@@ -27,12 +27,12 @@ async function setup(t) {
   const clock = new FakeClock()
   const key = makeKey(t)
   const apple = await fakeApns(t, key.publicKey)
-  const apns = new Apns({ keyPath: key.keyPath, keyId: 'TEST000001', teamId: 'TEAM000001', topic: 'dev.ciranda.capywatch', origin: apple.origin, clock })
+  const apns = new Apns({ keyPath: key.keyPath, keyId: 'TEST000001', teamId: 'TEAM000001', topic: 'dev.ciranda.capy.watchkitapp', origin: apple.origin, clock })
   t.teardown(() => apns.close())
   const registry = new Registry({ clock })
   const forwarder = new PushForwarder({ registry, apns, clock })
   const dht = new HyperDHT({ bootstrap: testnet.bootstrap, keyPair: HyperDHT.keyPair(b4a.alloc(32, 7)) })
-  const receiver = startReceiver({ dht, forwarder, apnsTopic: 'dev.ciranda.capywatch', notification: { title: 'Capy', body: 'Something new' } })
+  const receiver = startReceiver({ dht, forwarder, apnsTopic: 'dev.ciranda.capy.watchkitapp', notification: { title: 'Capy', body: 'Something new' } })
   await receiver.ready()
   t.teardown(
     async () => {
@@ -77,7 +77,7 @@ test('push: a forward-push from a blind peer goes to the registered watch throug
   t.is(apple.requests.length, 1, 'one push to Apple')
   const req = apple.requests[0]
   t.is(req.token, WATCH)
-  t.is(req.headers['apns-topic'], 'dev.ciranda.capywatch')
+  t.is(req.headers['apns-topic'], 'dev.ciranda.capy.watchkitapp')
   t.is(req.body.aps['mutable-content'], 1)
   t.is(req.body.aps.category, 'room_message')
   t.is(req.body.aps['thread-id'], b4a.toString(push.discoveryKey, 'base64'))

@@ -14,7 +14,7 @@ async function setup(t) {
   const clock = new FakeClock()
   const key = makeKey(t)
   const apple = await fakeApns(t, key.publicKey)
-  const apns = new Apns({ keyPath: key.keyPath, keyId: 'TEST000001', teamId: 'TEAM000001', topic: 'dev.ciranda.capywatch', origin: apple.origin, clock })
+  const apns = new Apns({ keyPath: key.keyPath, keyId: 'TEST000001', teamId: 'TEAM000001', topic: 'dev.ciranda.capy.watchkitapp', origin: apple.origin, clock })
   t.teardown(() => apns.close())
   return { clock, key, apple, apns }
 }
@@ -28,7 +28,7 @@ test('apns: an alert push with mutable-content, the category, the thread, the se
   const req = apple.requests[0]
   t.is(req.token, TOKEN_A)
   t.is(req.headers[':method'], 'POST')
-  t.is(req.headers['apns-topic'], 'dev.ciranda.capywatch', 'the watch bundle id')
+  t.is(req.headers['apns-topic'], 'dev.ciranda.capy.watchkitapp', 'the watch bundle id')
   t.is(req.headers['apns-push-type'], 'alert')
   t.is(req.headers['apns-priority'], '10')
   t.is(req.headers['apns-expiration'], String(Math.floor((clock.now() + PUSH.APNS_EXPIRATION) / 1000)))
@@ -113,7 +113,7 @@ test('apns: the key must be a P-256 key at the configured path, and config is ch
   const ed = crypto.generateKeyPairSync('ed25519').privateKey.export({ type: 'pkcs8', format: 'pem' })
   const edPath = path.join(dir, 'ed.p8')
   fs.writeFileSync(edPath, ed, { mode: 0o600 })
-  const base = { keyId: 'TEST000001', teamId: 'TEAM000001', topic: 'dev.ciranda.capywatch', clock }
+  const base = { keyId: 'TEST000001', teamId: 'TEAM000001', topic: 'dev.ciranda.capy.watchkitapp', clock }
   t.exception(() => new Apns({ ...base, keyPath: edPath }), /P-256/)
   t.exception(() => new Apns({ ...base, keyPath: path.join(dir, 'missing.p8') }))
   const ok = makeKey(t).keyPath
