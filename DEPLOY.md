@@ -140,8 +140,9 @@ systemctl daemon-reload && systemctl enable --now capy-watch-gateway
 journalctl -u capy-watch-gateway   # at start: the address, and with push on "push gateway key: <hex>"
 ```
 
-The service prints only those lines and, on an unexpected error, the error's name. It never prints a
-request, a body, a token or an address.
+The service prints only those lines, on an unexpected error the error's name, and for a push Apple refuses
+Apple's reason (`internal error: apns voip BadDeviceToken`: a wrong topic or environment). It never prints
+a request, a body, a token or an address.
 
 ## The reverse proxy
 

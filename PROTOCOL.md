@@ -138,6 +138,7 @@ app's bundle id and `.voip`, `apns-expiration` = now + 30 s since a ring is late
 { "aps": {}, "topic": "<the push's 64-hex topic>", "payload": "<base64 of blind-push's PushPayload>" }
 ```
 
-iOS shows nothing for it: the app must report every one to CallKit at once (Apple stops delivering VoIP
+A topic rings at most once per 10 s (capy-worker's own gap), so the same call forwarded by two blind peers
+rings once; a watch on that topic still gets each alert. iOS shows nothing for it: the app must report every one to CallKit at once (Apple stops delivering VoIP
 pushes to an app that doesn't), naming the call from `topic`. So only call starts may ever reach a topic a
 phone registers here.

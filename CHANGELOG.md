@@ -6,7 +6,11 @@
   token and its ring topics at `POST /v1/push/voip` (and deletes it with `DELETE`), kept apart in `voip.json`, and a
   push for one of those topics reaches it as an APNs VoIP push (`apns-push-type: voip`, priority 10, 30 s to live,
   body `{ "aps": {}, "topic", "payload" }`) signed with the same key, so a call rings with the app closed. A watch and
-  a phone on the same topic each get their own push, the ring first. Without `push.voip` the routes answer 404.
+  a phone on the same topic each get their own push, side by side. A topic rings at most once per 10 s, so a call
+  forwarded twice rings once. Without `push.voip` the routes answer 404, and a topic that doesn't end in `.voip` is
+  refused at start.
+- A push Apple refuses (not a gone token) is printed by Apple's reason, so a wrong topic or environment shows in the
+  log. A registry file that is no JSON is refused by its name, without quoting it.
 
 ## 0.1.2
 

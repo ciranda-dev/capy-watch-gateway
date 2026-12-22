@@ -194,3 +194,16 @@ test('http: a phone registers its PushKit token at /v1/push/voip, in its own reg
   for (let i = 3; i < RATE.register.max; i++) await call(base, 'POST', '/v1/push/register', { json: { token: token(7), topics: [] } })
   t.is((await call(base, 'POST', '/v1/push/voip', { json: { token: token(9), topics: [] } })).status, 429, 'one rate limit for both')
 })
+
+test('registry: a file that is no JSON is refused without quoting it', (t) => {
+  const file = path.join(tmpdir(t), 'voip.json')
+  fs.writeFileSync(file, '{"v":1,"tokens":{"' + token(5) + '":x}}', { mode: 0o600 })
+  const registry = new Registry({ file, clock: new FakeClock() })
+  try {
+    registry.open()
+    t.fail('opened')
+  } catch (err) {
+    t.is(err.message, 'voip.json is not a registry file')
+    t.absent(err.message.includes(token(5)), 'no token in the error')
+  }
+})
