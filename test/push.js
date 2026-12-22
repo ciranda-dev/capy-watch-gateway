@@ -184,3 +184,33 @@ test('push: the forwarder refuses malformed messages and caps the rate to Apple'
   await forwarder.send(msg())
   t.is(sent.length, 4, 'the next second')
 })
+
+test('push: a ring that times out frees only its own mark, is logged by its reason, and a stop logs nothing', async (t) => {
+  const clock = new FakeClock()
+  const key = makeKey(t)
+  const apple = await fakeApns(t, key.publicKey)
+  const apns = new Apns({ keyPath: key.keyPath, keyId: 'TEST000001', teamId: 'TEAM000001', topic: 'dev.ciranda.capy.watchkitapp', voipTopic: 'dev.ciranda.capy.voip', origin: apple.origin, clock })
+  const registry = new Registry({ clock })
+  const voip = new Registry({ clock })
+  const errors = []
+  const forwarder = new PushForwarder({ registry, apns, voip, clock, limits: { ...PUSH, RING_GAP: 5000 }, onError: (e) => errors.push(e) })
+  const topic = 'ab'.repeat(32)
+  voip.register(PHONE, [topic])
+  const msg = { topic, apns: { payload: { aps: { threadId: 'dA==' }, payload: 'AAAA' } } }
+  apple.hang()
+  const a = forwarder.send(msg)
+  while (apple.requests.length < 1) await new Promise((resolve) => setImmediate(resolve))
+  await clock.advance(6000)
+  const b = forwarder.send(msg)
+  while (apple.requests.length < 2) await new Promise((resolve) => setImmediate(resolve))
+  await clock.advance(4000)
+  await a
+  t.alike(errors, ['apns voip timeout'], 'the timeout is logged by its reason')
+  await forwarder.send(msg)
+  t.is(forwarder.stats.repeated, 1, "the later ring's mark is kept: its copy does not ring again")
+  await clock.advance(10000)
+  await b
+  apns.close()
+  await forwarder.send(msg)
+  t.is(errors.length, 2, 'a send after the stop logs nothing')
+})
