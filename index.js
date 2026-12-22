@@ -59,7 +59,8 @@ async function createGateway(config, { clock = systemClock, onError = () => {}, 
     })
   }
 
-  const relayServer = new RelayServer((stream) => relay(dht, stream), { behindProxy: !!config.trustProxy })
+  // lib/http.js writes the X-Forwarded-For it counts sessions by
+  const relayServer = new RelayServer((stream) => relay(dht, stream), { behindProxy: true })
 
   let registry = null
   let apns = null
@@ -106,7 +107,6 @@ async function createGateway(config, { clock = systemClock, onError = () => {}, 
   return {
     server,
     rate,
-    relay: relayServer,
     registry,
     forwarder,
     dht,

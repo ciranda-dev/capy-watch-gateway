@@ -31,7 +31,7 @@ token.
 | `/etc/capy-watch-gateway/AuthKey_<KEYID>.p8` | root:capy-watch-gateway, 0640 | the APNs key                                                        |
 | `/var/lib/capy-watch-gateway/`               | capy-watch-gateway, 0700      | storage: made by the gateway (0700)                                 |
 
-`npm ci` needs to reach github.com: `@ciranda/dht-relay` and `@ciranda/dht-relay-http` are installed from a commit until they are on npm.
+`npm ci` installs every dependency from the npm registry, as the committed lockfile pins them.
 
 What the gateway keeps in its storage directory, and nothing else:
 
@@ -72,7 +72,8 @@ registry is the watches' tokens). To erase everything: stop the service and
 - `listen`: where the HTTP server listens (defaults `127.0.0.1` and `8443`). Keep it on 127.0.0.1: only
   the proxy talks to it.
 - `trustProxy`: take the client's address from the last `X-Forwarded-For` entry (the proxy below writes
-  it). The relay counts its 8 sessions per address and the push routes their rate limit by it. Only with a
+  it). The relay counts its 8 sessions per address (an IPv6 one by its /64) and the push routes their
+  rate limit by it. Only with a
   proxy in front, else every client could pick its address.
 - `storage`: required, an absolute path.
 - `dht`: optional `port` (a fixed UDP port to open in the firewall, so the relay and the push receiver

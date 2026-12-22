@@ -29,11 +29,41 @@ can't join the HyperDHT by itself. This server joins it for the watch and does t
 Custody is the client's choice: the relay's default takes the client's secret key, and capy-watch always connects
 without custody, but the gateway can't force that on another client ([`NOTES.md`](NOTES.md)).
 
+## Install
+
+`@ciranda/capy-watch-gateway` on npm. It needs Node.js 24 or later.
+
+```sh
+npm install -g @ciranda/capy-watch-gateway
+```
+
+To run your company's whole Capy network, watch gateway included, use [capy-kit](#with-capy-kit) instead: one
+`install.sh` for a server with systemd, or Docker Compose.
+
+## Try it
+
+A gateway with push off, on your own machine, on the public HyperDHT:
+
+```sh
+echo "{ \"storage\": \"$HOME/.capy-watch-gateway\" }" > watch-gateway.json
+capy-watch-gateway watch-gateway.json
+```
+
+It prints `listening on 127.0.0.1:8443`. In another terminal, open a relay session the way a watch does:
+
+```sh
+curl -s -X POST http://127.0.0.1:8443/v1/relay | wc -c
+```
+
+The answer is the session's 32 random bytes. A watch then sends frames with `POST` and long-polls with `GET`, with
+`Authorization: Bearer <hex>` ([`PROTOCOL.md`](PROTOCOL.md)). Ctrl-C stops the gateway; its key stays in
+`~/.capy-watch-gateway`.
+
 ## Running it
 
-Needs Node.js 24 or later and an HTTPS reverse proxy in front of it (Caddy or nginx). Watches need HTTPS, their
-requests wait up to 25 seconds and carry up to 4 MB, so the proxy needs a read timeout over 25 seconds and a body
-limit of 5 MB on `/v1/relay`.
+In production it sits behind an HTTPS reverse proxy (Caddy or nginx). Watches need HTTPS, their requests wait up to 25
+seconds and carry up to 4 MB, so the proxy needs a read timeout over 25 seconds and a body limit of 5 MB on
+`/v1/relay`.
 
 ```sh
 git clone https://github.com/ciranda-dev/capy-watch-gateway /opt/capy-watch-gateway
@@ -41,9 +71,9 @@ cd /opt/capy-watch-gateway && npm ci --omit=dev --ignore-scripts
 node bin.js /etc/capy-watch-gateway/config.json
 ```
 
-`npm ci` reaches github.com: `@ciranda/dht-relay` and `@ciranda/dht-relay-http` come from a commit until they are on
-npm. Installed as a package, the command is `capy-watch-gateway <config.json>`. It prints the address it listens on
-and, with push on, the push gateway key (blind peers are started with it), and nothing about any request, ever.
+`npm ci` installs every dependency from the npm registry, as the committed lockfile pins them. Installed as a package,
+the command is `capy-watch-gateway <config.json>`. It prints the address it listens on and, with push on, the push
+gateway key (blind peers are started with it), and nothing about any request, ever.
 
 - [`DEPLOY.md`](DEPLOY.md): a full config, the systemd unit, nginx and Caddy, the APNs key and the blind peer for
   watch pushes.
@@ -89,7 +119,8 @@ and adds the address in Capy, **Admin > Network > Watch gateway**.
   `storage/push-gateway.seed`, so the push gateway key survives a restart.
 - `lib/http.js`: plain `node:http` behind the proxy. JSON only (`415` otherwise), size limits per route,
   no CORS header, `OPTIONS` refused, errors that never quote the request, per-address rate limits in
-  memory. It hands every request to `/v1/relay` to the relay as it is.
+  memory. It hands every request to `/v1/relay` to the relay with `X-Forwarded-For` set to the rate limits'
+  key for its client.
 - `lib/registry.js`, `lib/push-routes.js`: the APNs tokens and the topics each listens to, in memory and
   in one JSON file, mode 0600, written atomically.
 - `lib/push.js`: `blind-push-gateway` takes a pluggable sender, so the server runs it as it is and plugs
@@ -122,8 +153,10 @@ npm run lint
   listens to sends nothing; a gone token is deleted; the forwarder's checks and rate cap.
 - `test/gateway.js`: the whole gateway from its config: a registration, a relayed node without custody
   reaching a server on the testnet through `/v1/relay`, the key and registry kept across a restart,
-  files 0600, a clean stop. Windows has no POSIX modes, so there the modes aren't checked: the storage
-  folder's ACL is what keeps the seed and the registry to the gateway's account.
+  files 0600, a clean stop; relay sessions counted per client as the rate limits count them, and a
+  noise reply nobody waits for leaving the gateway running. Windows has no POSIX modes, so there the
+  modes aren't checked: the storage folder's ACL is what keeps the seed and the registry to the
+  gateway's account.
 
 ## License
 
