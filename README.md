@@ -153,8 +153,9 @@ npm run lint
 - `test/gateway.js`: the whole gateway from its config: a registration, a relayed node without custody
   reaching a server on the testnet through `/v1/relay`, the key and registry kept across a restart,
   files 0600, a clean stop; relay sessions counted per client as the rate limits count them, and a
-  noise reply nobody waits for leaving the gateway running. Windows has no POSIX modes, so there the modes aren't checked: the storage
-  folder's ACL is what keeps the seed and the registry to the gateway's account.
+  noise reply nobody waits for leaving the gateway running. Windows has no POSIX modes, so there the
+  modes aren't checked: the storage folder's ACL is what keeps the seed and the registry to the
+  gateway's account.
 
 ## License
 

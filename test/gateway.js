@@ -142,6 +142,8 @@ test('relay: sessions are counted per client as the rate limits count them, an I
   t.is(await open(proxied, '2001:db8:1:2::ff'), 429, 'a ninth from the same /64')
   t.is(await open(proxied, 'x'.repeat(600) + ', 2001:db8:1:2::1'), 429, 'a long header is still read by its last entry')
   t.is(await open(proxied, '2001:db8:1:3::1'), 200, 'another /64')
+  for (let i = 1; i <= 8; i++) t.is(await open(proxied, '192.0.2.1:' + i), 200)
+  t.is(await open(proxied, '192.0.2.2:1'), 200, 'what is not an address counts as it is, not in one shared bucket')
 
   const direct = await start(false)
   for (let i = 1; i <= 8; i++) t.is(await open(direct, '203.0.113.' + i), 200)
@@ -165,14 +167,13 @@ test('relay: a noise reply nobody waits for leaves the gateway running', async (
   const socket = relayed.connect(server.publicKey).on('error', () => {})
   await new Promise((resolve) => socket.once('data', resolve))
   socket.destroy()
+  t.is(asked.length, 1, 'one handshake asked through the relay')
 
   // what a client retrying its reply, or anyone, can send once the handshake is done
   relayed._protocol.noiseReply.send({ id: asked[0], payload: b4a.alloc(0), isInitiator: true, complete: false, remotePublicKey: server.publicKey })
-  await new Promise((resolve) => setTimeout(resolve, 500))
 
-  const again = new RelayedDHT(new Stream(base + RELAY.PATH, { fetch }), { custodial: false })
-  t.teardown(() => again.destroy(), { order: 2000 })
-  const next = again.connect(server.publicKey)
+  // the same session: the gateway reads the stray reply before this connect
+  const next = relayed.connect(server.publicKey)
   const got = await new Promise((resolve, reject) => next.once('data', (data) => resolve(b4a.toString(data))).once('error', reject))
   t.is(got, 'through the relay', 'the gateway still relays')
   next.destroy()

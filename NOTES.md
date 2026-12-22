@@ -20,12 +20,12 @@ only an undocumented route exists, write down exactly what is missing. Versions 
 - **A relayed node connects, it doesn't accept.** Without custody, the relay does not
   complete incoming connections yet. The watch can reach peers and the push path does not need more.
 - **0.5.2 at least.** Up to 0.5.1, a noise reply for a handshake that no longer waited for one ended
-  the gateway's process, and any client of the relay could send one. `test/gateway.js` sends one and
-  relays again.
+  the gateway's process, and any client of the relay could send one. `test/gateway.js` sends one through a
+  relayed node's private `_protocol`, since no public API sends a stray reply, and relays again.
 - **Sessions are capped per address as the header says.** With `behindProxy`, dht-relay-http counts its
   8 sessions per address by the last `X-Forwarded-For` entry as it is, so an IPv6 client had 8 per
   address of its /64. `lib/http.js` writes the rate limits' key into that header before it hands a
-  request to the relay, and `index.js` always passes `behindProxy: true`.
+  request to the relay (what is no address, as it is), and `index.js` always passes `behindProxy: true`.
 
 ## blind-push-gateway 1.0.0 and blind-peer
 
