@@ -43,6 +43,29 @@ test('apns: an alert push with mutable-content, the category, the thread, the se
   })
 })
 
+test('apns: a VoIP push for PushKit: its own topic, push type voip, 30 s to live, no alert', async (t) => {
+  const { key, apple, clock } = await setup(t)
+  const apns = new Apns({ keyPath: key.keyPath, keyId: 'TEST000001', teamId: 'TEAM000001', topic: 'dev.ciranda.capy.watchkitapp', voipTopic: 'dev.ciranda.capy.voip', origin: apple.origin, clock })
+  t.teardown(() => apns.close())
+  const payload = Buffer.from('a sealed blind-push proof, fake').toString('base64')
+  const topic = 'c3'.repeat(32)
+  t.alike(await apns.send(TOKEN_A, { payload, threadId: 'dGhyZWFk', topic, voip: true }), { ok: true })
+  t.alike(await apns.send(TOKEN_B, { payload, threadId: 'dGhyZWFk', topic }), { ok: true })
+  t.is(apple.requests[1].headers['apns-push-type'], 'alert', 'the same sender still sends alerts to its own topic')
+  t.is(apple.requests[1].headers['apns-topic'], 'dev.ciranda.capy.watchkitapp')
+  t.is(apple.requests[0].jwt.claims.iat, apple.requests[1].jwt.claims.iat, 'one provider token for both')
+  const req = apple.requests[0]
+  t.is(req.headers['apns-topic'], 'dev.ciranda.capy.voip')
+  t.is(req.headers['apns-push-type'], 'voip')
+  t.is(req.headers['apns-priority'], '10')
+  t.is(req.headers['apns-expiration'], String(Math.floor((clock.now() + 30 * 1000) / 1000)), 'now + 30 s')
+  t.is(req.headers['apns-collapse-id'], collapseIdOf(payload))
+  t.ok(req.jwt.ok, 'signed with the same key')
+  t.alike(req.body, { aps: {}, topic, payload }, 'the topic names the call, the payload is the sealed proof')
+  const { apns: plain } = await setup(t)
+  t.alike(await plain.send(TOKEN_A, { payload, threadId: 'dGhyZWFk', topic, voip: true }), { ok: false, status: 0, reason: 'no-voip', gone: false }, 'no ring without a VoIP topic')
+})
+
 test('apns: the provider token is reused for 40 minutes, then made again; ExpiredProviderToken refreshes once', async (t) => {
   const { apns, apple, clock } = await setup(t)
   await apns.send(TOKEN_A, { payload: 'AAAA', threadId: 'x' })
@@ -121,6 +144,7 @@ test('apns: the key must be a P-256 key at the configured path, and config is ch
   t.exception(() => new Apns({ ...base, keyPath: ok, teamId: '' }))
   t.exception(() => new Apns({ ...base, keyPath: ok, topic: 'has space' }))
   t.exception(() => new Apns({ ...base, keyPath: ok, environment: 'staging' }))
+  t.exception(() => new Apns({ ...base, keyPath: ok, voipTopic: 'dev.ciranda.capy' }), /\.voip/)
   const prod = new Apns({ ...base, keyPath: ok })
   t.is(prod.origin, 'https://api.push.apple.com')
   const sandbox = new Apns({ ...base, keyPath: ok, environment: 'sandbox' })

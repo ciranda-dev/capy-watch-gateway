@@ -87,7 +87,12 @@ change. A topic keeps its 8 most recent watches (the oldest makes room). Errors:
 unlinked or turns pushes off. A token Apple answers as gone (`410`: `Unregistered`, `ExpiredToken`) is
 deleted by the gateway.
 
-Both routes share one limit: 30 calls an hour per address. Any other method on these paths is `405`.
+`POST /v1/push/voip` and `DELETE /v1/push/voip`: the same bodies, answers, limits and errors, for a
+phone's PushKit (VoIP) token and the topics it may be rung on (capy-worker's 'ring' topics). They are kept
+apart from the watches' tokens, in `voip.json`. Without `push.voip` in the config both answer `404`, which
+a phone reads as a gateway with no VoIP.
+
+All four routes share one limit: 30 calls an hour per address. Any other method on these paths is `405`.
 
 ### `forward-push` (from a blind peer)
 
@@ -95,7 +100,7 @@ Not HTTP: `blind-push-gateway` listens on the gateway's HyperDHT key (`push gate
 at start; its seed is `push-gateway.seed` in the storage directory) and answers `forward-push` from blind
 peers started with `--push-gateway-key <that key>`. The message must carry a 64-hex topic, a base64
 payload and a thread id of at most 64 characters; anything else is dropped. A topic nobody registered
-for sends nothing. At most 200 pushes a second go to Apple, all topics together; the rest are dropped.
+for sends nothing; one with both kinds sends each its own push, side by side. At most 200 pushes a second go to Apple, all topics together; the rest are dropped.
 Nothing is queued or retried, and nothing of a push is kept or logged.
 
 ### What the watch receives
@@ -122,3 +127,18 @@ read (capy-watch's `lib/push.js` `open()`). The alert above, from `push.alert` i
 only what shows if the extension can't run. The whole JSON is at most 4,096 bytes (Apple's limit;
 blind-push keeps its sealed part under 1,466 bytes). A request Apple doesn't answer within 10 s is given
 up.
+
+### What a phone registered for VoIP receives
+
+A PushKit push (`apns-push-type: voip`, `apns-priority: 10`, `apns-topic` = `push.voip.topic`, the phone
+app's bundle id and `.voip`, `apns-expiration` = now + 30 s since a ring is late after that, the same
+`apns-collapse-id`), signed with the same key:
+
+```json
+{ "aps": {}, "topic": "<the push's 64-hex topic>", "payload": "<base64 of blind-push's PushPayload>" }
+```
+
+A topic rings at most once per 10 s (capy-worker's own gap), so the same call forwarded by two blind peers
+rings once; a watch on that topic still gets each alert. iOS shows nothing for it: the app must report every one to CallKit at once (Apple stops delivering VoIP
+pushes to an app that doesn't), naming the call from `topic`. So only call starts may ever reach a topic a
+phone registers here.

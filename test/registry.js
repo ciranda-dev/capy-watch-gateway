@@ -156,7 +156,7 @@ test('registry: a file entry without a valid time is dropped, one from the futur
   r.close()
 
   fs.writeFileSync(file, JSON.stringify({ v: 1, tokens: null }), { mode: 0o600 })
-  t.exception(() => new Registry({ file, clock }).open(), /unknown registry file format/)
+  t.exception(() => new Registry({ file, clock }).open(), /registry\.json is not a registry file/)
 })
 
 test('http: register and delete a watch, the token only in the body, rate limited', async (t) => {
@@ -175,4 +175,35 @@ test('http: register and delete a watch, the token only in the body, rate limite
   t.alike(registry.tokensFor(topic(1)), [])
   for (let i = 3; i < RATE.register.max; i++) await call(base, 'DELETE', '/v1/push/register', { json: { token: token(7) } })
   t.is((await call(base, 'POST', '/v1/push/register', { json: { token: token(7), topics: [] } })).status, 429)
+})
+
+test('http: a phone registers its PushKit token at /v1/push/voip, in its own registry, with the same limits', async (t) => {
+  const clock = new FakeClock()
+  const registry = new Registry({ clock })
+  const voip = new Registry({ clock })
+  const routes = [...pushRoutes({ registry }), ...pushRoutes({ registry: voip, name: 'voip' })]
+  const { base } = await listen(t, { routes, clock })
+  const reg = await call(base, 'POST', '/v1/push/voip', { json: { token: token(9), topics: [topic(2)] } })
+  t.is(reg.status, 200)
+  t.alike(reg.json, { topics: 1, expiresAt: clock.now() + PUSH.REGISTRATION_TTL })
+  t.alike(voip.tokensFor(topic(2)), [token(9)])
+  t.alike(registry.tokensFor(topic(2)), [], 'not a watch')
+  t.alike((await call(base, 'POST', '/v1/push/voip', { json: { token: 'x', topics: [] } })).json, { error: 'bad-token' })
+  t.alike((await call(base, 'DELETE', '/v1/push/voip', { json: { token: token(9) } })).json, { deleted: true })
+  t.alike(voip.tokensFor(topic(2)), [])
+  for (let i = 3; i < RATE.register.max; i++) await call(base, 'POST', '/v1/push/register', { json: { token: token(7), topics: [] } })
+  t.is((await call(base, 'POST', '/v1/push/voip', { json: { token: token(9), topics: [] } })).status, 429, 'one rate limit for both')
+})
+
+test('registry: a file that is no JSON is refused without quoting it', (t) => {
+  const file = path.join(tmpdir(t), 'voip.json')
+  fs.writeFileSync(file, '{"v":1,"tokens":{"' + token(5) + '":x}}', { mode: 0o600 })
+  const registry = new Registry({ file, clock: new FakeClock() })
+  try {
+    registry.open()
+    t.fail('opened')
+  } catch (err) {
+    t.is(err.message, 'voip.json is not a registry file')
+    t.absent(err.message.includes(token(5)), 'no token in the error')
+  }
 })
