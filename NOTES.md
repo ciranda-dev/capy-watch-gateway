@@ -2,16 +2,15 @@
 
 The maintainer's rule: never patch a dependency or require its internals; use the public API, and where
 only an undocumented route exists, write down exactly what is missing. Versions are in
-`package-lock.json`; the ones checked here: hyperdht 6.37.0, `@ciranda/dht-relay` 0.5.0,
-`@ciranda/dht-relay-http` 0.1.0, blind-push-gateway 1.0.0, protomux-rpc-router 1.3.0, blind-push 1.3.0
+`package-lock.json`; the ones checked here: hyperdht 6.37.0, `@ciranda/dht-relay` 0.5.2,
+`@ciranda/dht-relay-http` 0.2.1, blind-push-gateway 1.0.0, protomux-rpc-router 1.3.0, blind-push 1.3.0
 (tests only).
 
-## @ciranda/dht-relay 0.5.0 and @ciranda/dht-relay-http 0.1.0
+## @ciranda/dht-relay 0.5.2 and @ciranda/dht-relay-http 0.2.1
 
 - **Our fork.** Holepunch archived `@hyperswarm/dht-relay` on 2026-10-15 and pointed to nothing in its
   place. `@ciranda/dht-relay` is Ciranda's maintained fork (ciranda-dev/hyperswarm-dht-relay), on
-  `noise-handshake` 4 and `sodium-universal` 5, with the same wire protocol. Both packages come from
-  GitHub at a commit until they are on npm.
+  `noise-handshake` 4 and `sodium-universal` 5, with the same wire protocol. Both are on npm.
 - **Nothing upstream replaces it for a peer with no UDP.** hyperdht 6.37's connection relaying
   (`relayThrough`, `lib/relay-connection.js`, over blind-relay) dials the relay with `dht.connect()` and
   pairs the raw UDX stream through it: both ends still need UDP. A watch has only `URLSession`.
@@ -20,6 +19,13 @@ only an undocumented route exists, write down exactly what is missing. Versions 
   node without custody never gives it the key (`test/gateway.js` relays that way).
 - **A relayed node connects, it doesn't accept.** Without custody, the relay does not
   complete incoming connections yet. The watch can reach peers and the push path does not need more.
+- **0.5.2 at least.** Up to 0.5.1, a noise reply for a handshake that no longer waited for one ended
+  the gateway's process, and any client of the relay could send one. `test/gateway.js` sends one and
+  relays again.
+- **Sessions are capped per address as the header says.** With `behindProxy`, dht-relay-http counts its
+  8 sessions per address by the last `X-Forwarded-For` entry as it is, so an IPv6 client had 8 per
+  address of its /64. `lib/http.js` writes the rate limits' key into that header before it hands a
+  request to the relay, and `index.js` always passes `behindProxy: true`.
 
 ## blind-push-gateway 1.0.0 and blind-peer
 

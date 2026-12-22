@@ -31,7 +31,7 @@ token.
 | `/etc/capy-watch-gateway/AuthKey_<KEYID>.p8` | root:capy-watch-gateway, 0640 | the APNs key                                                        |
 | `/var/lib/capy-watch-gateway/`               | capy-watch-gateway, 0700      | storage: made by the gateway (0700)                                 |
 
-`npm ci` needs to reach github.com: `@ciranda/dht-relay` and `@ciranda/dht-relay-http` are installed from a commit until they are on npm.
+`npm ci` installs every dependency from the npm registry, as the committed lockfile pins them.
 
 What the gateway keeps in its storage directory, and nothing else:
 

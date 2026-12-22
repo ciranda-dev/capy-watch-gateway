@@ -127,6 +127,57 @@ test("gateway: with the caller's DHT, close stops the push receiver listening on
   t.absent(dht.destroyed, "the caller's DHT is left running")
 })
 
+test('relay: sessions are counted per client as the rate limits count them, an IPv6 one by its /64', async (t) => {
+  const testnet = await createTestnet(3)
+  t.teardown(() => testnet.destroy(), { order: 5000 })
+  const open = async (base, forwarded) => (await call(base, 'POST', RELAY.PATH, { headers: { 'x-forwarded-for': forwarded } })).status
+  const start = async (trustProxy) => {
+    const gateway = await createGateway({ storage: storageDir(t), listen: { host: '127.0.0.1', port: 0 }, trustProxy, dht: { bootstrap: testnet.bootstrap } }, { clock: new FakeClock() })
+    t.teardown(() => gateway.close(), { order: 4000 })
+    return 'http://127.0.0.1:' + (await gateway.listen()).port
+  }
+
+  const proxied = await start(true)
+  for (let i = 1; i <= 8; i++) t.is(await open(proxied, '198.51.100.1, 2001:db8:1:2::' + i), 200)
+  t.is(await open(proxied, '2001:db8:1:2::ff'), 429, 'a ninth from the same /64')
+  t.is(await open(proxied, 'x'.repeat(600) + ', 2001:db8:1:2::1'), 429, 'a long header is still read by its last entry')
+  t.is(await open(proxied, '2001:db8:1:3::1'), 200, 'another /64')
+
+  const direct = await start(false)
+  for (let i = 1; i <= 8; i++) t.is(await open(direct, '203.0.113.' + i), 200)
+  t.is(await open(direct, '203.0.113.9'), 429, 'without trustProxy the header is ignored')
+})
+
+test('relay: a noise reply nobody waits for leaves the gateway running', async (t) => {
+  const testnet = await createTestnet(3)
+  t.teardown(() => testnet.destroy(), { order: 5000 })
+  const gateway = await createGateway({ storage: storageDir(t), listen: { host: '127.0.0.1', port: 0 }, dht: { bootstrap: testnet.bootstrap } }, { clock: new FakeClock() })
+  t.teardown(() => gateway.close(), { order: 4000 })
+  const base = 'http://127.0.0.1:' + (await gateway.listen()).port
+  const server = testnet.createNode().createServer((socket) => socket.on('error', () => {}).end('through the relay'))
+  await server.listen()
+  t.teardown(() => server.close(), { order: 3000 })
+
+  const relayed = new RelayedDHT(new Stream(base + RELAY.PATH, { fetch }), { custodial: false })
+  t.teardown(() => relayed.destroy(), { order: 2000 })
+  const asked = []
+  relayed._protocol.on('noiseSend', (message) => asked.push(message.id))
+  const socket = relayed.connect(server.publicKey).on('error', () => {})
+  await new Promise((resolve) => socket.once('data', resolve))
+  socket.destroy()
+
+  // what a client retrying its reply, or anyone, can send once the handshake is done
+  relayed._protocol.noiseReply.send({ id: asked[0], payload: b4a.alloc(0), isInitiator: true, complete: false, remotePublicKey: server.publicKey })
+  await new Promise((resolve) => setTimeout(resolve, 500))
+
+  const again = new RelayedDHT(new Stream(base + RELAY.PATH, { fetch }), { custodial: false })
+  t.teardown(() => again.destroy(), { order: 2000 })
+  const next = again.connect(server.publicKey)
+  const got = await new Promise((resolve, reject) => next.once('data', (data) => resolve(b4a.toString(data))).once('error', reject))
+  t.is(got, 'through the relay', 'the gateway still relays')
+  next.destroy()
+})
+
 test('bin: a stop that fails prints the error by its name only and exits 1', async (t) => {
   const testnet = await createTestnet(3)
   t.teardown(() => testnet.destroy(), { order: 5000 })

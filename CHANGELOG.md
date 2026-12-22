@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- @ciranda/dht-relay 0.5.2 and @ciranda/dht-relay-http 0.2.1: a noise reply for a handshake that no longer waits for
+  one no longer ends the process (any client of the relay could send one).
+- The relay counts its 8 sessions per address with the rate limits' key, so an IPv6 client gets 8 per /64, not 8 per
+  address. With `trustProxy`, a client's address is the last `X-Forwarded-For` entry however long the header is,
+  where a header over 512 characters used to count as the proxy's own address.
+
+## 0.1.1
+
 - Rate limit windows, the push forwarder's per-second cap included, measure time with a monotonic clock, so a change
   of the system time does not move them. An injected `clock` now also has `monotonic()`.
 
