@@ -6,7 +6,10 @@
   one no longer ends the process (any client of the relay could send one).
 - The relay counts its 8 sessions per address with the rate limits' key, so an IPv6 client gets 8 per /64, not 8 per
   address. With `trustProxy`, a client's address is the last `X-Forwarded-For` entry however long the header is,
-  where a header over 512 characters used to count as the proxy's own address.
+  where a header over 512 characters used to count as the proxy's own address, and an entry with a port
+  (`1.2.3.4:port`, `[v6]:port`) counts as its address.
+- `createGateway()` no longer returns `relay`: the relay must only see requests whose `X-Forwarded-For` the gateway
+  wrote.
 
 ## 0.1.1
 

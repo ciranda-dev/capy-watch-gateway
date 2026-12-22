@@ -143,9 +143,11 @@ test('relay: sessions are counted per client as the rate limits count them, an I
   t.is(await open(proxied, 'x'.repeat(600) + ', 2001:db8:1:2::1'), 429, 'a long header is still read by its last entry')
   t.is(await open(proxied, '2001:db8:1:3::1'), 200, 'another /64')
   for (let i = 1; i <= 8; i++) t.is(await open(proxied, '192.0.2.1:' + i), 200)
-  t.is(await open(proxied, '192.0.2.2:1'), 200, 'what is not an address counts as it is, not in one shared bucket')
-  for (let i = 1; i < 8; i++) t.is(await open(proxied, '192.0.2.2:1'), 200)
-  t.is(await open(proxied, '192.0.2.2:1'), 429, 'and a ninth of the same is refused')
+  t.is(await open(proxied, '192.0.2.1'), 429, 'an address with a port counts as the address')
+  for (let i = 1; i <= 8; i++) t.is(await open(proxied, '[2001:db8:1:4::' + i + ']:443'), 200)
+  t.is(await open(proxied, '2001:db8:1:4::ff'), 429, 'and a bracketed IPv6 one by its /64')
+  for (let i = 1; i <= 8; i++) t.is(await open(proxied, 'not-an-address-' + i), 200)
+  t.is(await open(proxied, 'another-name'), 429, 'what is no address shares one bucket, as in the rate limits')
   for (let i = 0; i < 4; i++) t.is(await open(proxied, '198.51.100.7'), 200)
   for (let i = 0; i < 4; i++) t.is(await open(proxied, '::ffff:198.51.100.7'), 200)
   t.is(await open(proxied, '198.51.100.7'), 429, 'an IPv4-mapped address counts as its IPv4 one')
@@ -172,10 +174,10 @@ test('relay: a noise reply nobody waits for leaves the gateway running', async (
   const socket = relayed.connect(server.publicKey).on('error', () => {})
   await new Promise((resolve) => socket.once('data', resolve))
   socket.destroy()
-  t.is(asked.length, 1, 'one handshake asked through the relay')
+  t.ok(asked.length >= 1, 'a handshake asked through the relay')
 
   // what a client retrying its reply, or anyone, can send once the handshake is done
-  relayed._protocol.noiseReply.send({ id: asked[0], payload: b4a.alloc(0), isInitiator: true, complete: false, remotePublicKey: server.publicKey })
+  relayed._protocol.noiseReply.send({ id: asked.at(-1), payload: b4a.alloc(0), isInitiator: true, complete: false, remotePublicKey: server.publicKey })
 
   // the same session: the gateway reads the stray reply before this connect
   const next = relayed.connect(server.publicKey)

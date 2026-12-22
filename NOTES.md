@@ -25,7 +25,7 @@ only an undocumented route exists, write down exactly what is missing. Versions 
 - **Sessions are capped per address as the header says.** With `behindProxy`, dht-relay-http counts its
   8 sessions per address by the last `X-Forwarded-For` entry as it is, so an IPv6 client had 8 per
   address of its /64. `lib/http.js` writes the rate limits' key into that header before it hands a
-  request to the relay (what is no address, as it is), and `index.js` always passes `behindProxy: true`.
+  request to the relay, and `index.js` always passes `behindProxy: true`.
 
 ## blind-push-gateway 1.0.0 and blind-peer
 

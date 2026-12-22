@@ -34,15 +34,15 @@ is checked by the tests in `test/`; every number is in `lib/limits.js`.
 ## Relay
 
 `/v1/relay` is the HyperDHT relayed over HTTP: `@ciranda/dht-relay-http`'s server handing each session
-to `@ciranda/dht-relay`. Every request goes to that one path, and the gateway passes it on as it is,
-so the rules above (JSON bodies, the 15 s limit, the error table, the rate limits) do not apply to it.
+to `@ciranda/dht-relay`. Every request goes to that one path, and the gateway passes it on with only
+`X-Forwarded-For` set to its client's rate limit key, so the rules above (JSON bodies, the 15 s limit, the error table, the rate limits) do not apply to it.
 Its protocol is the package's README ("Protocol"); in short:
 
 - A session is 32 random bytes, sent as `Authorization: Bearer <hex>`, never in the URL.
 - `POST` without a session opens one and answers its 32 bytes. `POST` with a session sends frames.
   `GET` returns the frames waiting, or holds the request for up to 25 s. `DELETE` closes the session.
 - A request body is at most 4 MiB, a session that falls 8 MiB behind is closed, one idle for 60 s is
-  closed, and an address has at most 8 sessions open. Any status but `200` ends the stream.
+  closed, and an address (an IPv6 one by its /64) has at most 8 sessions open. Any status but `200` ends the stream.
 - The watch must use `@ciranda/dht-relay` with `custodial: false`, so its secret key never leaves
   it. It can connect to peers, not accept connections. The relay sees the public keys and topics the
   watch asks for and the watch's address; it never sees plaintext.
