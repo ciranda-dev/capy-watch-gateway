@@ -20,6 +20,7 @@ const { makeKey, fakeApns } = require('./helpers/fake-apns')
 
 const WATCH = 'c3'.repeat(32)
 const OTHER_WATCH = 'd4'.repeat(32)
+const PHONE = 'e5'.repeat(32)
 
 async function setup(t) {
   const testnet = await createTestnet(10) // with 3 nodes the connect is HOLEPUNCH_ABORTED
@@ -30,7 +31,10 @@ async function setup(t) {
   const apns = new Apns({ keyPath: key.keyPath, keyId: 'TEST000001', teamId: 'TEAM000001', topic: 'dev.ciranda.capy.watchkitapp', origin: apple.origin, clock })
   t.teardown(() => apns.close())
   const registry = new Registry({ clock })
-  const forwarder = new PushForwarder({ registry, apns, clock })
+  const voipApns = new Apns({ keyPath: key.keyPath, keyId: 'TEST000001', teamId: 'TEAM000001', topic: 'dev.ciranda.capy.voip', pushType: 'voip', origin: apple.origin, clock })
+  t.teardown(() => voipApns.close())
+  const voip = { registry: new Registry({ clock }), apns: voipApns }
+  const forwarder = new PushForwarder({ registry, apns, voip, clock })
   const dht = new HyperDHT({ bootstrap: testnet.bootstrap, keyPair: HyperDHT.keyPair(b4a.alloc(32, 7)) })
   const receiver = startReceiver({ dht, forwarder, apnsTopic: 'dev.ciranda.capy.watchkitapp', notification: { title: 'Capy', body: 'Something new' } })
   await receiver.ready()
@@ -62,7 +66,7 @@ async function setup(t) {
   await core.append([b4a.from('an encrypted block, fake'), b4a.from('another one, fake')])
   const pushKey = crypto.hash([crypto.namespace('capy/push', 3)[2], b4a.alloc(32, 1), b4a.alloc(32, 2)]) // a fake 'watch' kind
   const topic = b4a.toString(crypto.discoveryKey(pushKey), 'hex')
-  return { testnet, clock, apple, apns, registry, forwarder, receiver, forward, store, core, pushKey, topic }
+  return { testnet, clock, apple, apns, registry, voip, forwarder, receiver, forward, store, core, pushKey, topic }
 }
 
 test('push: a forward-push from a blind peer goes to the registered watch through APNs, and opens there', async (t) => {
@@ -110,6 +114,29 @@ test('push: a topic no watch listens to sends nothing; a gone token is deleted; 
   await forward(push)
   t.is(apple.requests.length, 2, 'both watches asked')
   t.alike(registry.tokensFor(topic), [WATCH], 'the unregistered token is deleted')
+  t.is(forwarder.stats.gone, 1)
+})
+
+test('push: a phone registered for VoIP on the topic gets a voip push first, a watch on it its alert', async (t) => {
+  const { apple, registry, voip, forward, core, pushKey, topic, forwarder } = await setup(t)
+  registry.register(WATCH, [topic])
+  voip.registry.register(PHONE, [topic])
+  const push = await blindPush.createNotification(core, { roomKey: pushKey })
+  await forward(push)
+  t.is(apple.requests.length, 2)
+  const [ring, alert] = apple.requests
+  t.is(ring.token, PHONE)
+  t.is(ring.headers['apns-push-type'], 'voip')
+  t.is(ring.headers['apns-topic'], 'dev.ciranda.capy.voip')
+  t.alike(ring.body, { aps: {}, topic, payload: b4a.toString(blindPush.encode(push), 'base64') })
+  t.is(alert.token, WATCH)
+  t.is(alert.headers['apns-push-type'], 'alert')
+  t.is(alert.headers['apns-topic'], 'dev.ciranda.capy.watchkitapp')
+
+  apple.answer(PHONE, { status: 410, reason: 'Unregistered' })
+  await forward(push)
+  t.alike(voip.registry.tokensFor(topic), [], 'a gone VoIP token is deleted')
+  t.alike(registry.tokensFor(topic), [WATCH], 'from its own registry only')
   t.is(forwarder.stats.gone, 1)
 })
 

@@ -37,6 +37,8 @@ function checkConfig(config) {
   const listen = config.listen || {}
   if (listen.host !== undefined && typeof listen.host !== 'string') throw new Error('config.listen.host must be a string')
   if (listen.port !== undefined && !Number.isInteger(listen.port)) throw new Error('config.listen.port must be an integer')
+  const voip = config.push && config.push.voip
+  if (voip !== undefined && (!voip || typeof voip.topic !== 'string')) throw new Error('config.push.voip.topic must be the VoIP topic')
 }
 
 async function createGateway(config, { clock = systemClock, onError = () => {}, dht = null } = {}) {
@@ -64,6 +66,7 @@ async function createGateway(config, { clock = systemClock, onError = () => {}, 
 
   let registry = null
   let apns = null
+  let voip = null
   let forwarder = null
   let receiver = null
   if (config.push && config.push.enabled) {
@@ -71,7 +74,12 @@ async function createGateway(config, { clock = systemClock, onError = () => {}, 
       registry = new Registry({ file: path.join(config.storage, 'registry.json'), clock, onError })
       registry.open()
       apns = new Apns({ ...config.push.apns, alert: config.push.alert, clock })
-      forwarder = new PushForwarder({ registry, apns, clock })
+      if (config.push.voip) {
+        voip = { registry: new Registry({ file: path.join(config.storage, 'voip.json'), clock, onError }), apns: null }
+        voip.registry.open()
+        voip.apns = new Apns({ ...config.push.apns, topic: config.push.voip.topic, pushType: 'voip', clock })
+      }
+      forwarder = new PushForwarder({ registry, apns, voip, clock })
       receiver = startReceiver({ dht, forwarder, apnsTopic: config.push.apns.topic, notification: config.push.alert })
       await receiver.ready()
     } catch (err) {
@@ -80,17 +88,24 @@ async function createGateway(config, { clock = systemClock, onError = () => {}, 
         await receiver.server.close()
       }
       if (apns) apns.close()
+      if (voip && voip.apns) voip.apns.close()
+      if (voip) voip.registry.close()
       registry.close()
       if (ownDht) await dht.destroy()
       throw err
     }
     routes.push(...pushRoutes({ registry }))
+    if (voip) routes.push(...pushRoutes({ registry: voip.registry, name: 'voip' }))
     closers.push(async () => {
       await receiver.close()
       // blind-push-gateway's close closes only its router, not the server it made on the DHT
       await receiver.server.close()
       apns.close()
       registry.close()
+      if (voip) {
+        voip.apns.close()
+        voip.registry.close()
+      }
     })
   }
 
@@ -100,6 +115,7 @@ async function createGateway(config, { clock = systemClock, onError = () => {}, 
   const sweep = () => {
     rate.sweep()
     if (registry) registry.sweep()
+    if (voip) voip.registry.sweep()
     sweeper = clock.setTimeout(sweep, HOUSEKEEPING_EVERY)
   }
   sweeper = clock.setTimeout(sweep, HOUSEKEEPING_EVERY)
@@ -108,6 +124,7 @@ async function createGateway(config, { clock = systemClock, onError = () => {}, 
     server,
     rate,
     registry,
+    voipRegistry: voip ? voip.registry : null,
     forwarder,
     dht,
     pushGatewayKey: receiver ? b4a.toString(receiver.publicKey, 'hex') : null,

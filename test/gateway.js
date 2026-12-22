@@ -85,6 +85,38 @@ test('gateway: starts from its config, relays, keeps its key, its files 0600, an
   t.alike(errors, [])
 })
 
+test('gateway: VoIP is on only with push.voip, keeps its registrations in voip.json 0600 across a restart', async (t) => {
+  const testnet = await createTestnet(3)
+  t.teardown(() => testnet.destroy(), { order: 5000 })
+  const key = makeKey(t)
+  const storage = storageDir(t)
+  const apns = { keyPath: key.keyPath, keyId: 'TEST000001', teamId: 'TEAM000001', topic: 'dev.ciranda.capy.watchkitapp' }
+  const config = (voip) => ({ listen: { host: '127.0.0.1', port: 0 }, storage, dht: { bootstrap: testnet.bootstrap }, push: { enabled: true, apns, ...(voip ? { voip } : {}) } })
+  const clock = new FakeClock()
+  const start = async (c) => {
+    const gateway = await createGateway(c, { clock })
+    return { gateway, base: 'http://127.0.0.1:' + (await gateway.listen()).port }
+  }
+  const phone = { token: 'e5'.repeat(32), topics: ['cd'.repeat(32)] }
+
+  const off = await start(config(null))
+  t.is((await call(off.base, 'POST', '/v1/push/voip', { json: phone })).status, 404, 'no VoIP without push.voip')
+  t.is(off.gateway.voipRegistry, null)
+  await off.gateway.close()
+
+  const on = await start(config({ topic: 'dev.ciranda.capy.voip' }))
+  t.is((await call(on.base, 'POST', '/v1/push/voip', { json: phone })).status, 200)
+  t.alike(on.gateway.registry.tokensFor(phone.topics[0]), [], 'not in the watch registry')
+  await on.gateway.close()
+  t.is(modeOf(path.join(storage, 'voip.json')), posix(0o600), 'voip.json 0600')
+
+  const again = await start(config({ topic: 'dev.ciranda.capy.voip' }))
+  t.alike(again.gateway.voipRegistry.tokensFor(phone.topics[0]), [phone.token], 'kept across a restart')
+  await again.gateway.close()
+
+  await t.exception(createGateway(config({}), { clock }), /push\.voip\.topic/)
+})
+
 test('gateway: a start that fails partway closes the DHT and the registry it opened', async (t) => {
   const testnet = await createTestnet(3)
   t.teardown(() => testnet.destroy(), { order: 5000 })

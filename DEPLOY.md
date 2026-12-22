@@ -42,6 +42,7 @@ What the gateway keeps in its storage directory, and nothing else:
   to, with the time of its last registration. An entry not renewed for 30 days is deleted; a token Apple
   says is gone is deleted at once. No address, no name, nothing else. It is written within a second of a
   change and at a clean stop.
+- `voip.json` (0600, with `push.voip` only): the same for each phone's PushKit token and its ring topics.
 
 The relay keeps nothing on disk: its sessions are in memory. Do not back the storage directory up (the
 registry is the watches' tokens). To erase everything: stop the service and
@@ -64,7 +65,8 @@ registry is the watches' tokens). To erase everything: stop the service and
       "topic": "dev.ciranda.capy.watchkitapp",
       "environment": "production"
     },
-    "alert": { "title": "Capy", "body": "Something new" }
+    "alert": { "title": "Capy", "body": "Something new" },
+    "voip": { "topic": "dev.ciranda.capy.voip" }
   }
 }
 ```
@@ -85,6 +87,9 @@ registry is the watches' tokens). To erase everything: stop the service and
   run from Xcode (their tokens only work on the sandbox host). One gateway serves one environment.
 - `push.alert`: the text shown if the watch's Notification Service Extension can't run; the extension
   replaces it with what it reads.
+- `push.voip`: optional, `topic` is the phone app's bundle id and `.voip`. It turns on `/v1/push/voip`, so a
+  phone's call rings through PushKit with the app closed. The same `.p8` signs it: a token key works for
+  every topic of its team, so the key must be the phone app's team's, with no VoIP certificate.
 
 The push receiver listens on the DHT key in `push-gateway.seed` for blind peers' `forward-push`
 requests. The gateway joins no swarm topic and replicates no core.

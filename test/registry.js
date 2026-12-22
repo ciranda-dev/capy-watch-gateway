@@ -176,3 +176,21 @@ test('http: register and delete a watch, the token only in the body, rate limite
   for (let i = 3; i < RATE.register.max; i++) await call(base, 'DELETE', '/v1/push/register', { json: { token: token(7) } })
   t.is((await call(base, 'POST', '/v1/push/register', { json: { token: token(7), topics: [] } })).status, 429)
 })
+
+test('http: a phone registers its PushKit token at /v1/push/voip, in its own registry, with the same limits', async (t) => {
+  const clock = new FakeClock()
+  const registry = new Registry({ clock })
+  const voip = new Registry({ clock })
+  const routes = [...pushRoutes({ registry }), ...pushRoutes({ registry: voip, name: 'voip' })]
+  const { base } = await listen(t, { routes, clock })
+  const reg = await call(base, 'POST', '/v1/push/voip', { json: { token: token(9), topics: [topic(2)] } })
+  t.is(reg.status, 200)
+  t.alike(reg.json, { topics: 1, expiresAt: clock.now() + PUSH.REGISTRATION_TTL })
+  t.alike(voip.tokensFor(topic(2)), [token(9)])
+  t.alike(registry.tokensFor(topic(2)), [], 'not a watch')
+  t.alike((await call(base, 'POST', '/v1/push/voip', { json: { token: 'x', topics: [] } })).json, { error: 'bad-token' })
+  t.alike((await call(base, 'DELETE', '/v1/push/voip', { json: { token: token(9) } })).json, { deleted: true })
+  t.alike(voip.tokensFor(topic(2)), [])
+  for (let i = 3; i < RATE.register.max; i++) await call(base, 'POST', '/v1/push/register', { json: { token: token(7), topics: [] } })
+  t.is((await call(base, 'POST', '/v1/push/voip', { json: { token: token(9), topics: [] } })).status, 429, 'one rate limit for both')
+})

@@ -2,7 +2,7 @@
 
 The relay a watch with no UDP reaches Capy through. Capy on an Apple Watch
 ([capy-watch](https://github.com/ciranda-dev/capy-watch)) runs in Bare, but watchOS gives an app no UDP, so the watch
-can't join the HyperDHT by itself. This server joins it for the watch and does two things, and only these:
+can't join the HyperDHT by itself. This server joins it for the watch and does these things, and only these:
 
 1. **Relay**: the HyperDHT over plain HTTP (`@ciranda/dht-relay-http` on `@ciranda/dht-relay`), at
    `/v1/relay`. The watch reaches the swarm through it. The relay is always on.
@@ -11,6 +11,9 @@ can't join the HyperDHT by itself. This server joins it for the watch and does t
    `POST /v1/push/register`. The server receives `forward-push` requests from blind peers
    (`blind-push-gateway`, on its own HyperDHT key) and sends each one through APNs to the watches
    registered for its topic. Push is off unless the config turns it on.
+3. **Rings**, with push on and `push.voip`: a phone registers its PushKit token and the topics it may be rung on with
+   `POST /v1/push/voip`, and a push for one of them reaches it as a VoIP push, so a call rings with the app
+   closed. iOS then has the app show the call through CallKit.
 
 
 ## What it sees and what it can't
@@ -19,9 +22,9 @@ can't join the HyperDHT by itself. This server joins it for the watch and does t
   keeps its keys and runs Noise end to end through the relay, so the relay forwards ciphertext. A push it forwards is
   sealed with a key only the watch has.
 - It **sees** the public keys and topics the watch asks the DHT for, and the watch's address while a request is open.
-  With push on, it keeps each watch's APNs token and the push topics it listens to, nothing else, and deletes an entry
-  not renewed for 30 days.
-- It **keeps** only its HyperDHT seed and, with push on, the token registry, both 0600 in its storage folder. Relay
+  With push on, it keeps each watch's APNs token and the push topics it listens to, and with `push.voip` each phone's
+  PushKit token and its ring topics, nothing else, and deletes an entry not renewed for 30 days.
+- It **keeps** only its HyperDHT seed and, with push on, the token registries, all 0600 in its storage folder. Relay
   sessions live in memory.
 - It **logs** no request, no body, no token and no address, and runs no analytics. TLS ends at the reverse proxy in
   front of it.
@@ -98,6 +101,7 @@ One JSON file:
 | `push.enabled`      | turns the registry, the receiver and APNs on                                             |
 | `push.apns`         | `keyPath` (the `.p8`), `keyId`, `teamId`, `topic` (the bundle id), `environment`         |
 | `push.alert`        | `{ title, body }`: shown only if the Notification Service Extension can't run            |
+| `push.voip`         | `{ topic }`: the phone app's VoIP topic (its bundle id and `.voip`), same key; rings     |
 
 `environment` is `production` (the default) or `sandbox`.
 
