@@ -38,7 +38,7 @@ function checkConfig(config) {
   if (listen.host !== undefined && typeof listen.host !== 'string') throw new Error('config.listen.host must be a string')
   if (listen.port !== undefined && !Number.isInteger(listen.port)) throw new Error('config.listen.port must be an integer')
   const voip = config.push && config.push.voip
-  if (voip !== undefined && (!voip || typeof voip.topic !== 'string' || !/^[A-Za-z0-9.-]{1,150}\.voip$/.test(voip.topic))) {
+  if (voip && (typeof voip.topic !== 'string' || !/^[A-Za-z0-9.-]{1,150}\.voip$/.test(voip.topic))) {
     throw new Error("config.push.voip.topic must be the phone app's bundle id and .voip")
   }
 }
@@ -89,8 +89,11 @@ async function createGateway(config, { clock = systemClock, onError = () => {}, 
         await receiver.server.close()
       }
       if (apns) apns.close()
-      if (voip) voip.close()
-      registry.close()
+      for (const r of [voip, registry]) {
+        try {
+          if (r) r.close()
+        } catch {} // the error that stopped the start is the one to see
+      }
       if (ownDht) await dht.destroy()
       throw err
     }
@@ -101,9 +104,16 @@ async function createGateway(config, { clock = systemClock, onError = () => {}, 
       // blind-push-gateway's close closes only its router, not the server it made on the DHT
       await receiver.server.close()
       apns.close()
-      // the phones' registrations first: a failed write of the other must not lose them
-      if (voip) voip.close()
-      registry.close()
+      // each registry is written even when the other can't be
+      let failed = null
+      for (const r of [voip, registry]) {
+        try {
+          if (r) r.close()
+        } catch (err) {
+          failed = failed || err
+        }
+      }
+      if (failed) throw failed
     })
   }
 

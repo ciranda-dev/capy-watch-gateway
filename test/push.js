@@ -153,6 +153,15 @@ test('push: a ring topic only phones registered rings them', async (t) => {
   t.is(apple.requests[0].headers['apns-push-type'], 'voip')
   t.is(forwarder.stats.delivered, 1)
   t.is(forwarder.stats.noWatch, 0)
+
+  const other = await setup(t)
+  other.voip.register(PHONE, [other.topic])
+  other.apple.answer(PHONE, { status: 500, reason: 'InternalServerError' }, { status: 200 })
+  const call = await blindPush.createNotification(other.core, { roomKey: other.pushKey })
+  await other.forward(call)
+  await other.forward(call)
+  t.is(other.apple.requests.length, 2, 'a ring Apple failed leaves the next copy of the call free to ring')
+  t.is(other.forwarder.stats.delivered, 1)
 })
 
 test('push: the forwarder refuses malformed messages and caps the rate to Apple', async (t) => {

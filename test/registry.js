@@ -156,7 +156,7 @@ test('registry: a file entry without a valid time is dropped, one from the futur
   r.close()
 
   fs.writeFileSync(file, JSON.stringify({ v: 1, tokens: null }), { mode: 0o600 })
-  t.exception(() => new Registry({ file, clock }).open(), /unknown registry file format/)
+  t.exception(() => new Registry({ file, clock }).open(), /registry\.json is not a registry file/)
 })
 
 test('http: register and delete a watch, the token only in the body, rate limited', async (t) => {

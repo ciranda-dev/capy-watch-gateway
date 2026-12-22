@@ -100,7 +100,7 @@ Not HTTP: `blind-push-gateway` listens on the gateway's HyperDHT key (`push gate
 at start; its seed is `push-gateway.seed` in the storage directory) and answers `forward-push` from blind
 peers started with `--push-gateway-key <that key>`. The message must carry a 64-hex topic, a base64
 payload and a thread id of at most 64 characters; anything else is dropped. A topic nobody registered
-for sends nothing; one with both kinds sends each its own push, the VoIP ones first. At most 200 pushes a second go to Apple, all topics together; the rest are dropped.
+for sends nothing; one with both kinds sends each its own push, side by side. At most 200 pushes a second go to Apple, all topics together; the rest are dropped.
 Nothing is queued or retried, and nothing of a push is kept or logged.
 
 ### What the watch receives
