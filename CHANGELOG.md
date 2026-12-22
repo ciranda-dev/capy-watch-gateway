@@ -7,10 +7,10 @@
   push for one of those topics reaches it as an APNs VoIP push (`apns-push-type: voip`, priority 10, 30 s to live,
   body `{ "aps": {}, "topic", "payload" }`) signed with the same key, so a call rings with the app closed. A watch and
   a phone on the same topic each get their own push, side by side. A topic rings at most once per 10 s, so a call
-  forwarded twice rings once. Without `push.voip` the routes answer 404, and a topic that doesn't end in `.voip` is
+  forwarded twice rings once; a ring that reached nobody leaves the next copy free to ring. Without `push.voip` the routes answer 404, and a topic that doesn't end in `.voip` is
   refused at start.
-- A push Apple refuses (not a gone token) is printed by Apple's reason, so a wrong topic or environment shows in the
-  log. A registry file that is no JSON is refused by its name, without quoting it.
+- A push that fails (not a gone token) is printed by its reason, Apple's or the connection's, so a wrong topic or
+  environment shows in the log. At a stop, each registry is written even when the other can't be. A registry file that is no JSON is refused by its name, without quoting it.
 
 ## 0.1.2
 
