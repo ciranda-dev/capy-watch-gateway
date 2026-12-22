@@ -107,7 +107,6 @@ async function createGateway(config, { clock = systemClock, onError = () => {}, 
   return {
     server,
     rate,
-    relay: relayServer,
     registry,
     forwarder,
     dht,

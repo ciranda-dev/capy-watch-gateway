@@ -119,7 +119,8 @@ and adds the address in Capy, **Admin > Network > Watch gateway**.
   `storage/push-gateway.seed`, so the push gateway key survives a restart.
 - `lib/http.js`: plain `node:http` behind the proxy. JSON only (`415` otherwise), size limits per route,
   no CORS header, `OPTIONS` refused, errors that never quote the request, per-address rate limits in
-  memory. It hands every request to `/v1/relay` to the relay as it is.
+  memory. It hands every request to `/v1/relay` to the relay with `X-Forwarded-For` set to the rate limits'
+  key for its client.
 - `lib/registry.js`, `lib/push-routes.js`: the APNs tokens and the topics each listens to, in memory and
   in one JSON file, mode 0600, written atomically.
 - `lib/push.js`: `blind-push-gateway` takes a pluggable sender, so the server runs it as it is and plugs

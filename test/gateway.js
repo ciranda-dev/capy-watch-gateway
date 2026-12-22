@@ -144,6 +144,11 @@ test('relay: sessions are counted per client as the rate limits count them, an I
   t.is(await open(proxied, '2001:db8:1:3::1'), 200, 'another /64')
   for (let i = 1; i <= 8; i++) t.is(await open(proxied, '192.0.2.1:' + i), 200)
   t.is(await open(proxied, '192.0.2.2:1'), 200, 'what is not an address counts as it is, not in one shared bucket')
+  for (let i = 1; i < 8; i++) t.is(await open(proxied, '192.0.2.2:1'), 200)
+  t.is(await open(proxied, '192.0.2.2:1'), 429, 'and a ninth of the same is refused')
+  for (let i = 0; i < 4; i++) t.is(await open(proxied, '198.51.100.7'), 200)
+  for (let i = 0; i < 4; i++) t.is(await open(proxied, '::ffff:198.51.100.7'), 200)
+  t.is(await open(proxied, '198.51.100.7'), 429, 'an IPv4-mapped address counts as its IPv4 one')
 
   const direct = await start(false)
   for (let i = 1; i <= 8; i++) t.is(await open(direct, '203.0.113.' + i), 200)
