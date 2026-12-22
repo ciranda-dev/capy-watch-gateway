@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.2
 
 - @ciranda/dht-relay 0.5.2 and @ciranda/dht-relay-http 0.2.1: a noise reply for a handshake that no longer waits for
   one no longer ends the process (any client of the relay could send one).
