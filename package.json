@@ -1,6 +1,6 @@
 {
   "name": "@ciranda/capy-watch-gateway",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "The gateway between an Apple Watch and the Holepunch swarm: the DHT relayed over HTTP, without custody, and APNs push",
   "main": "index.js",
   "bin": {

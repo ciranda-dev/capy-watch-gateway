@@ -31,7 +31,8 @@ without custody, but the gateway can't force that on another client ([`NOTES.md`
 
 ## Install
 
-`@ciranda/capy-watch-gateway` on npm. It needs Node.js 24 or later.
+`@ciranda/capy-watch-gateway` on npm, 0.1.2 (`npm view @ciranda/capy-watch-gateway version`), on
+`@ciranda/dht-relay` 0.5.2 and `@ciranda/dht-relay-http` 0.2.1. It needs Node.js 24 or later.
 
 ```sh
 npm install -g @ciranda/capy-watch-gateway
