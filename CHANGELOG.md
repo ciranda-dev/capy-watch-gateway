@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - Rings for phones: with `push.voip` (`{ "topic": "<the phone app's bundle id>.voip" }`), a phone registers its PushKit
   token and its ring topics at `POST /v1/push/voip` (and deletes it with `DELETE`), kept apart in `voip.json`, and a
